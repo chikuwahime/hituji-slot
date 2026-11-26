@@ -211,6 +211,32 @@
     .main{width:min(calc(100vw - 100px), calc((100svh - 40px) * 16 / 9 + 30px))}
   }
 
+  /* ===== はじめる画面（最初の1タップで音声再生の許可を得る） ===== */
+  .intro{
+    position:fixed;inset:0;z-index:10;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(26,14,10,.72);
+    -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+    transition:opacity .35s ease;
+  }
+  .intro.hide{opacity:0;pointer-events:none}
+  .intro-card{
+    text-align:center;padding:22px 34px 20px;border-radius:12px;
+    background:linear-gradient(170deg,var(--shu1),var(--shu2) 55%,var(--shu3));
+    border:3px solid var(--kin2);
+    box-shadow:0 0 0 2px var(--kin4), inset 0 0 0 2px var(--kin1), 0 12px 30px rgba(0,0,0,.5);
+  }
+  .intro-title{
+    font-weight:800;font-size:clamp(40px,13vw,64px);letter-spacing:.3em;padding-left:.3em;line-height:1.1;
+    background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 0 var(--kin4));
+  }
+  .intro-tap{
+    margin-top:14px;font-weight:800;font-size:clamp(17px,5vw,24px);letter-spacing:.12em;color:var(--kin1);
+    animation:breathe 1.6s ease-in-out infinite;
+  }
+  .intro-note{margin-top:8px;font-size:clamp(11px,3vw,13px);color:var(--kin2);letter-spacing:.08em}
+
   @keyframes shine{0%,55%{background-position:150% 0}100%{background-position:-50% 0}}
   @keyframes breathe{0%,100%{opacity:1}50%{opacity:.7}}
   @keyframes nudge{0%,100%{transform:translateY(-2px)}50%{transform:translateY(4px)}}
@@ -267,6 +293,14 @@
   </div>
 
   <div class="side" id="side"></div>
+</div>
+
+<div class="intro" id="intro" role="button" aria-label="タップしてはじめる">
+  <div class="intro-card">
+    <div class="intro-title">迎春</div>
+    <div class="intro-tap">タップしてはじめる</div>
+    <div class="intro-note">※ 音が出ます</div>
+  </div>
 </div>
 
 <!-- レバー本体（縦向き＝下段の溝 / 横向き＝動画の右 に移動する） -->
@@ -388,6 +422,19 @@
       msg.classList.add('tap');
     });
   }
+
+  // はじめる画面：このタップの中で一度だけ「音あり再生→すぐ停止」を行い、
+  // スマホ（特にiPhone）に再生を許可させる。以降はレバーを引くだけで音ありで再生できる。
+  const intro = document.getElementById('intro');
+  intro.addEventListener('click', () => {
+    video.muted = false;
+    const p = video.play();
+    video.pause();
+    if (p && p.catch) p.catch(() => {});
+    try { video.currentTime = 0; } catch (e) {}
+    intro.classList.add('hide');
+    setTimeout(() => intro.remove(), 400);
+  }, { once: true });
 
   msg.addEventListener('click', () => {
     if (!msg.classList.contains('tap')) return;
