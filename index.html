@@ -19,7 +19,7 @@
     --mincho:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;
 
     --frame:14px;   /* 動画のまわりの縁の太さ */
-    --track: clamp(150px, 26svh, 220px);   /* レバーの長さ */
+    --track: clamp(118px, 16svh, 150px);   /* レバーの長さ */
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
@@ -43,9 +43,9 @@
     opacity:0;transition:opacity .8s ease;
   }
   .ambient.on{opacity:1}
-  .veil{ /* 周辺を少し落として、文字と筐体を読みやすく */
+  .veil{ /* 動画を中心に、離れるほど暗く沈める（位置と大きさはJSで動画に合わせる） */
     position:fixed;inset:0;z-index:0;pointer-events:none;
-    background:radial-gradient(ellipse 90% 70% at 50% 45%, rgba(26,14,10,.05) 0%, rgba(26,14,10,.35) 60%, rgba(26,14,10,.75) 100%);
+    background:radial-gradient(ellipse var(--gw,80vw) var(--gh,40vh) at var(--gx,50%) var(--gy,40%), rgba(26,14,10,0) 0%, rgba(26,14,10,.12) 45%, rgba(26,14,10,.55) 72%, rgba(26,14,10,.9) 100%);
   }
 
   /* 舞い落ちる金箔 */
@@ -66,7 +66,7 @@
     position:relative;z-index:1;
     display:flex;flex-direction:column;align-items:center;
     width:min(100vw, 720px);
-    padding:12px 0;
+    padding:12px 0 10svh;   /* 全体を中央より少し上に寄せる */
   }
   .main{width:100%;display:flex;flex-direction:column;align-items:center}
 
@@ -158,18 +158,18 @@
 
   /* ===== レバー台（縦持ち時のみ・動画の下） ===== */
   .deck{
-    margin-top:4px;padding:10px 14px;border-radius:12px;
+    margin-top:4px;padding:6px 14px 6px 18px;border-radius:12px;
     width:calc(100% - var(--frame) * 2 - 8px);
     display:flex;align-items:center;justify-content:space-between;gap:12px;
     background:linear-gradient(#2a1710,var(--urushi));
     border:3px solid var(--kin2);
     box-shadow:0 0 0 2px var(--kin4), inset 0 0 14px rgba(0,0,0,.8), 0 6px 14px rgba(60,15,0,.3);
   }
-  .info{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;min-width:0}
+  .info{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:14px;flex:1;min-width:0}
   .seal{
-    width:clamp(56px,17vw,80px);aspect-ratio:1;border-radius:50%;
+    width:clamp(44px,13vw,60px);aspect-ratio:1;border-radius:50%;
     display:flex;align-items:center;justify-content:center;
-    font-size:clamp(30px,9.5vw,46px);font-weight:800;color:var(--shu2);
+    font-size:clamp(24px,7.2vw,34px);font-weight:800;color:var(--shu2);
     background:radial-gradient(circle at 35% 30%,var(--kin1),var(--kin2) 50%,var(--kin3));
     box-shadow:0 0 0 3px var(--kin4), inset 0 0 0 4px rgba(255,255,255,.35), 0 3px 8px rgba(0,0,0,.6);
   }
@@ -378,6 +378,18 @@
     hub.style.top   = (pivot - 15) + 'px';
     mount.style.top = (pivot - 28) + 'px';
     render();
+    placeGlow();
+  }
+
+  // 背景の光を動画のまわりに集める：暗幕の「穴」を動画の位置と大きさに合わせる
+  const screenEl = document.getElementById('screen');
+  const rootStyle = document.documentElement.style;
+  function placeGlow() {
+    const r = screenEl.getBoundingClientRect();
+    rootStyle.setProperty('--gx', (r.left + r.width / 2) + 'px');
+    rootStyle.setProperty('--gy', (r.top + r.height / 2) + 'px');
+    rootStyle.setProperty('--gw', (r.width * 1.0) + 'px');
+    rootStyle.setProperty('--gh', (r.height * 2.6) + 'px');
   }
 
   function render() {
