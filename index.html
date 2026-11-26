@@ -24,20 +24,28 @@
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
   body{
-    /* 和紙地に薄い青海波 */
-    background-color:var(--washi);
-    background-image:
-      radial-gradient(circle at 50% 0%, rgba(255,255,255,.7), transparent 60%),
-      radial-gradient(circle at 100% 150%, var(--washi) 24%, var(--washi2) 25%, var(--washi2) 28%, var(--washi) 29%, var(--washi) 36%, var(--washi2) 36%, var(--washi2) 40%, transparent 40%, transparent),
-      radial-gradient(circle at 0 150%, var(--washi) 24%, var(--washi2) 25%, var(--washi2) 28%, var(--washi) 29%, var(--washi) 36%, var(--washi2) 36%, var(--washi2) 40%, transparent 40%, transparent),
-      radial-gradient(circle at 50% 100%, var(--washi2) 10%, var(--washi) 11%, var(--washi) 23%, var(--washi2) 24%, var(--washi2) 30%, var(--washi) 31%, var(--washi) 43%, var(--washi2) 44%, var(--washi2) 50%, var(--washi) 51%, var(--washi) 63%, var(--washi2) 64%, var(--washi2) 71%, transparent 71%, transparent);
-    background-size:100% 100%, 64px 32px, 64px 32px, 64px 32px;
+    background:#2a1710;   /* 動画の光が出るまでの下地 */
     color:#fff;
     font-family:var(--mincho);
     min-height:100svh;
     display:flex;align-items:center;justify-content:center;
     overflow:hidden;user-select:none;-webkit-user-select:none;
     -webkit-touch-callout:none;touch-action:none;
+  }
+
+  /* ===== 背景：動画をぼかして画面いっぱいに広げる（アンビエント） ===== */
+  .ambient{
+    position:fixed;z-index:0;pointer-events:none;
+    /* 動画全体を画面いっぱいに引き伸ばす（ぼかすので歪みは目立たない）。
+       ※ object-fitとblurの併用は描画されない環境があるため使わない */
+    left:-15vw;top:-15vh;width:130vw;height:130vh;
+    filter:blur(36px) saturate(1.5) brightness(.95);
+    opacity:0;transition:opacity .8s ease;
+  }
+  .ambient.on{opacity:1}
+  .veil{ /* 周辺を少し落として、文字と筐体を読みやすく */
+    position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:radial-gradient(ellipse 90% 70% at 50% 45%, rgba(26,14,10,.05) 0%, rgba(26,14,10,.35) 60%, rgba(26,14,10,.75) 100%);
   }
 
   /* 舞い落ちる金箔 */
@@ -166,11 +174,6 @@
     box-shadow:0 0 0 3px var(--kin4), inset 0 0 0 4px rgba(255,255,255,.35), 0 3px 8px rgba(0,0,0,.6);
   }
   .year{font-size:clamp(12px,3.4vw,15px);letter-spacing:.3em;padding-left:.3em;color:var(--kin2)}
-  .hint{
-    font-size:clamp(13px,3.8vw,16px);font-weight:800;color:var(--kin1);letter-spacing:.1em;
-    display:flex;align-items:center;gap:6px;
-  }
-  .hint .arrow{display:inline-block;color:var(--kin2);animation:nudge 1.2s ease-in-out infinite}
   .slot{ /* レバーの溝 */
     position:relative;flex:none;padding:6px 8px;border-radius:40px;
     background:linear-gradient(90deg,#0d0705,#2a1710 50%,#0d0705);
@@ -244,11 +247,13 @@
                   50%{box-shadow:0 0 0 3px var(--kin1),0 0 0 5px var(--kin3),0 5px 12px rgba(0,0,0,.6),0 0 22px rgba(255,210,90,.9)}}
   @media (prefers-reduced-motion: reduce){
     .flakes{display:none}
-    .title::after,.msg,.hint .arrow,.lever.ready .knob{animation:none}
+    .title::after,.msg,.lever.ready .knob{animation:none}
   }
 </style>
 </head>
 <body>
+<canvas class="ambient" id="ambient" width="64" height="36"></canvas>
+<div class="veil"></div>
 <div class="flakes" id="flakes"></div>
 
 <div class="stage">
@@ -286,7 +291,6 @@
       <div class="info">
         <div class="seal">未</div>
         <div class="year">謹賀新年</div>
-        <div class="hint" id="hint">レバーを下へ <span class="arrow">↓</span></div>
       </div>
       <div class="slot" id="slot"></div>
     </div>
@@ -320,9 +324,24 @@
   const hub   = document.getElementById('hub');
   const mount = document.getElementById('mount');
   const msg   = document.getElementById('msg');
-  const hint  = document.getElementById('hint');
   const slot  = document.getElementById('slot');
   const side  = document.getElementById('side');
+
+  // 背景のアンビエント：動画の今のコマを小さなキャンバスに写し、CSSでぼかして全面に広げる
+  const amb = document.getElementById('ambient');
+  const actx = amb.getContext('2d');
+  function drawAmbient() {
+    if (video.readyState < 2) return;
+    // 動画の前半にある上下の黒帯（高さの約9%ずつ）は切り落として写す
+    const vw = video.videoWidth, vh = video.videoHeight, cut = Math.round(vh * 0.09);
+    try { actx.drawImage(video, 0, cut, vw, vh - cut * 2, 0, 0, amb.width, amb.height); amb.classList.add('on'); } catch (e) {}
+  }
+  function ambientLoop() {
+    drawAmbient();
+    if (!video.paused && !video.ended) requestAnimationFrame(ambientLoop);
+  }
+  video.addEventListener('play', () => requestAnimationFrame(ambientLoop));
+  for (const ev of ['loadeddata', 'seeked', 'pause', 'ended']) video.addEventListener(ev, drawAmbient);
 
   // 金箔を散らす
   const flakes = document.getElementById('flakes');
@@ -409,7 +428,6 @@
   function fire() {
     playing = true;
     lever.classList.add('locked');
-    hint.style.visibility = 'hidden';
     msg.classList.add('hide');
     msg.classList.remove('tap');
     video.muted = false;
@@ -448,7 +466,6 @@
     playing = false;
     lever.classList.remove('locked');
     lever.classList.add('ready');
-    hint.style.visibility = '';
     msg.textContent = 'もう一度レバーを引いてね';
     msg.classList.add('end');
     msg.classList.remove('hide');
