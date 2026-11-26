@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>迎春スロット</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* 朱塗り */
+    --shu1:#e2482c; --shu2:#c0301a; --shu3:#7d170b;
+    /* 金 */
+    --kin1:#fff4c8; --kin2:#e6c15a; --kin3:#b8862b; --kin4:#7a5512;
+    /* 漆黒・和紙 */
+    --urushi:#1a0e0a; --washi:#f6efe1; --washi2:#eadfc8;
+    --gold-grad:linear-gradient(180deg,var(--kin1) 0%,var(--kin2) 35%,var(--kin3) 70%,var(--kin2) 100%);
+    --mincho:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;
+
+    --frame:14px;   /* 動画のまわりの縁の太さ */
+    --track: clamp(150px, 26svh, 220px);   /* レバーの長さ */
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    /* 和紙地に薄い青海波 */
+    background-color:var(--washi);
+    background-image:
+      radial-gradient(circle at 50% 0%, rgba(255,255,255,.7), transparent 60%),
+      radial-gradient(circle at 100% 150%, var(--washi) 24%, var(--washi2) 25%, var(--washi2) 28%, var(--washi) 29%, var(--washi) 36%, var(--washi2) 36%, var(--washi2) 40%, transparent 40%, transparent),
+      radial-gradient(circle at 0 150%, var(--washi) 24%, var(--washi2) 25%, var(--washi2) 28%, var(--washi) 29%, var(--washi) 36%, var(--washi2) 36%, var(--washi2) 40%, transparent 40%, transparent),
+      radial-gradient(circle at 50% 100%, var(--washi2) 10%, var(--washi) 11%, var(--washi) 23%, var(--washi2) 24%, var(--washi2) 30%, var(--washi) 31%, var(--washi) 43%, var(--washi2) 44%, var(--washi2) 50%, var(--washi) 51%, var(--washi) 63%, var(--washi2) 64%, var(--washi2) 71%, transparent 71%, transparent);
+    background-size:100% 100%, 64px 32px, 64px 32px, 64px 32px;
+    color:#fff;
+    font-family:var(--mincho);
+    min-height:100svh;
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;user-select:none;-webkit-user-select:none;
+    -webkit-touch-callout:none;touch-action:none;
+  }
+
+  /* 舞い落ちる金箔 */
+  .flakes{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  .flakes i{
+    position:absolute;top:-20px;display:block;
+    background:var(--gold-grad);opacity:.75;
+    animation:fall linear infinite;
+  }
+  @keyframes fall{
+    0%{transform:translate(0,-20px) rotate(0deg)}
+    50%{transform:translate(24px,50vh) rotate(180deg)}
+    100%{transform:translate(-12px,105vh) rotate(360deg)}
+  }
+
+  /* ===== 全体の並び（縦持ち：看板 → 動画 → レバー台） ===== */
+  .stage{
+    position:relative;z-index:1;
+    display:flex;flex-direction:column;align-items:center;
+    width:min(100vw, 720px);
+    padding:12px 0;
+  }
+  .main{width:100%;display:flex;flex-direction:column;align-items:center}
+
+  /* ===== 看板（扁額：動画の縁の上に掛かる） ===== */
+  .marquee{
+    position:relative;z-index:3;
+    margin-bottom:-6px;   /* 縁に少し重ねる */
+    padding:4px clamp(44px,13vw,64px) 6px;text-align:center;
+    border-radius:8px;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.12), transparent 60%),
+      linear-gradient(#2a1710,var(--urushi));
+    border:3px solid var(--kin2);
+    box-shadow:0 0 0 2px var(--kin4), inset 0 0 0 2px rgba(0,0,0,.6), inset 0 0 18px rgba(0,0,0,.8),
+               0 6px 14px rgba(60,15,0,.35);
+  }
+  .title{
+    font-family:var(--mincho);font-weight:800;
+    font-size:clamp(34px,11vw,56px);line-height:1.1;letter-spacing:.35em;
+    padding-left:.35em; /* letter-spacingの右余白を相殺 */
+    background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 0 var(--kin4)) drop-shadow(0 0 10px rgba(255,200,80,.25));
+    position:relative;
+  }
+  .title::after{ /* 金のきらめき */
+    content:"迎春";position:absolute;inset:0;padding-left:.35em;
+    background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.95) 50%,transparent 60%);
+    background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:shine 4.5s ease-in-out infinite;
+  }
+  .sub{
+    font-size:clamp(10px,2.8vw,13px);letter-spacing:.4em;padding-left:.4em;
+    color:var(--kin2);
+  }
+  .ume{position:absolute;top:50%;width:clamp(24px,7vw,34px);height:clamp(24px,7vw,34px);transform:translateY(-50%)}
+  .ume.l{left:10px} .ume.r{right:10px}
+
+  /* ===== 動画（縁は動画の端にぴったり沿わせる） ===== */
+  .screen{
+    position:relative;z-index:2;
+    width:calc(100% - var(--frame) * 2 - 8px);
+    aspect-ratio:16/9;background:#000;
+    /* 内側から：金の細線 → 朱塗りの帯 → 金 → 濃い金 */
+    box-shadow:
+      0 0 0 2px var(--kin1),
+      0 0 0 calc(var(--frame) - 4px) var(--shu2),
+      0 0 0 calc(var(--frame) - 2px) var(--kin2),
+      0 0 0 var(--frame) var(--kin4),
+      0 calc(var(--frame) + 8px) 26px rgba(60,15,0,.35);
+    margin:var(--frame) 0;
+  }
+  /* 朱塗りの帯に光沢をのせる */
+  .screen::before{
+    content:"";position:absolute;inset:calc(var(--frame) * -1 + 2px);z-index:-1;pointer-events:none;
+    background:linear-gradient(115deg, rgba(255,255,255,.22), rgba(255,255,255,0) 30%, rgba(255,255,255,0) 70%, rgba(255,255,255,.1));
+  }
+  .screen video{position:relative;width:100%;height:100%;object-fit:cover;display:block;background:#000}
+
+  /* 四隅の金具（縁の角にかぶせる） */
+  .corner{position:absolute;z-index:3;width:28px;height:28px;pointer-events:none;
+    border:4px solid var(--kin2);filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+  .corner::after{content:"";position:absolute;width:6px;height:6px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,var(--kin1),var(--kin3));}
+  .corner.tl{top:calc(var(--frame) * -1);left:calc(var(--frame) * -1);border-right:0;border-bottom:0}
+  .corner.tr{top:calc(var(--frame) * -1);right:calc(var(--frame) * -1);border-left:0;border-bottom:0}
+  .corner.bl{bottom:calc(var(--frame) * -1);left:calc(var(--frame) * -1);border-right:0;border-top:0}
+  .corner.br{bottom:calc(var(--frame) * -1);right:calc(var(--frame) * -1);border-left:0;border-top:0}
+  .corner.tl::after,.corner.bl::after{left:3px}
+  .corner.tr::after,.corner.br::after{right:3px}
+  .corner.tl::after,.corner.tr::after{top:3px}
+  .corner.bl::after,.corner.br::after{bottom:3px}
+
+  .msg{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    text-align:center;font-weight:800;font-size:clamp(17px,5.2vw,30px);letter-spacing:.12em;
+    background:radial-gradient(ellipse at center, rgba(40,10,0,.35), rgba(0,0,0,.55));
+    color:var(--kin1);
+    text-shadow:0 2px 0 var(--kin4),0 0 12px rgba(255,190,60,.6);
+    animation:breathe 2s ease-in-out infinite;pointer-events:none;
+  }
+  /* 再生後は最後の画面を隠さないよう、案内を下端に小さく出す */
+  .msg.end{
+    align-items:flex-end;padding-bottom:4%;
+    font-size:clamp(13px,3.6vw,22px);
+    background:linear-gradient(transparent 65%, rgba(0,0,0,.65));
+  }
+  .msg.hide{display:none}
+  .msg.tap{pointer-events:auto;cursor:pointer}
+
+  /* ===== レバー台（縦持ち時のみ・動画の下） ===== */
+  .deck{
+    margin-top:4px;padding:10px 14px;border-radius:12px;
+    width:calc(100% - var(--frame) * 2 - 8px);
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    background:linear-gradient(#2a1710,var(--urushi));
+    border:3px solid var(--kin2);
+    box-shadow:0 0 0 2px var(--kin4), inset 0 0 14px rgba(0,0,0,.8), 0 6px 14px rgba(60,15,0,.3);
+  }
+  .info{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;min-width:0}
+  .seal{
+    width:clamp(56px,17vw,80px);aspect-ratio:1;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:clamp(30px,9.5vw,46px);font-weight:800;color:var(--shu2);
+    background:radial-gradient(circle at 35% 30%,var(--kin1),var(--kin2) 50%,var(--kin3));
+    box-shadow:0 0 0 3px var(--kin4), inset 0 0 0 4px rgba(255,255,255,.35), 0 3px 8px rgba(0,0,0,.6);
+  }
+  .year{font-size:clamp(12px,3.4vw,15px);letter-spacing:.3em;padding-left:.3em;color:var(--kin2)}
+  .hint{
+    font-size:clamp(13px,3.8vw,16px);font-weight:800;color:var(--kin1);letter-spacing:.1em;
+    display:flex;align-items:center;gap:6px;
+  }
+  .hint .arrow{display:inline-block;color:var(--kin2);animation:nudge 1.2s ease-in-out infinite}
+  .slot{ /* レバーの溝 */
+    position:relative;flex:none;padding:6px 8px;border-radius:40px;
+    background:linear-gradient(90deg,#0d0705,#2a1710 50%,#0d0705);
+    box-shadow:inset 0 0 0 2px var(--kin4), inset 0 0 10px #000;
+  }
+
+  /* ===== レバー ===== */
+  .lever{position:relative;flex:none;width:64px;height:var(--track);
+    touch-action:none;cursor:grab;z-index:2}
+  .mount{position:absolute;left:0;width:26px;height:56px;border-radius:0 10px 10px 0;
+    background:linear-gradient(90deg,var(--kin4),var(--kin1) 45%,var(--kin2));
+    box-shadow:0 2px 6px rgba(0,0,0,.6)}
+  .hub{position:absolute;left:12px;width:30px;height:30px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#fff,var(--kin2) 45%,var(--kin4));
+    box-shadow:0 2px 6px rgba(0,0,0,.7);z-index:3}
+  .stick{position:absolute;left:23px;width:8px;border-radius:4px;z-index:2;
+    background:linear-gradient(90deg,#1a0e0a,#6b4a2a 45%,#1a0e0a);
+    box-shadow:0 0 0 1px var(--kin4)}
+  .knob{position:absolute;left:5px;top:0;width:44px;height:44px;border-radius:50%;z-index:4;
+    background:radial-gradient(circle at 35% 30%,#fff 0 8%,#ff8a6a 18%,var(--shu1) 45%,var(--shu3) 100%);
+    box-shadow:0 0 0 3px var(--kin2), 0 0 0 5px var(--kin4), 0 5px 12px rgba(0,0,0,.6);
+    will-change:transform}
+  .lever.ready .knob{animation:glow 1.6s ease-in-out infinite}
+  .lever.locked{opacity:.55;cursor:default}
+
+  /* ===== 横向き（PC・スマホ横持ち）：動画を最大に、レバーは右 ===== */
+  @media (orientation: landscape){
+    :root{ --track: clamp(150px, 50svh, 320px); }
+    .stage{flex-direction:row;justify-content:center;width:100vw;padding:8px 0}
+    /* 動画の幅＝「横幅からレバー分を引いた幅」と「高さから決まる幅」の小さい方 */
+    .main{width:min(calc(100vw - 110px), calc((100svh - 160px) * 16 / 9 + 40px), 1280px)}
+    .side{flex:none;margin-left:6px}
+    .deck{display:none}
+  }
+  @media (orientation: landscape) and (max-height:500px){
+    :root{ --frame:10px }
+    .marquee{display:none}
+    .main{width:min(calc(100vw - 100px), calc((100svh - 40px) * 16 / 9 + 30px))}
+  }
+
+  @keyframes shine{0%,55%{background-position:150% 0}100%{background-position:-50% 0}}
+  @keyframes breathe{0%,100%{opacity:1}50%{opacity:.7}}
+  @keyframes nudge{0%,100%{transform:translateY(-2px)}50%{transform:translateY(4px)}}
+  @keyframes glow{0%,100%{box-shadow:0 0 0 3px var(--kin2),0 0 0 5px var(--kin4),0 5px 12px rgba(0,0,0,.6)}
+                  50%{box-shadow:0 0 0 3px var(--kin1),0 0 0 5px var(--kin3),0 5px 12px rgba(0,0,0,.6),0 0 22px rgba(255,210,90,.9)}}
+  @media (prefers-reduced-motion: reduce){
+    .flakes{display:none}
+    .title::after,.msg,.hint .arrow,.lever.ready .knob{animation:none}
+  }
+</style>
+</head>
+<body>
+<div class="flakes" id="flakes"></div>
+
+<div class="stage">
+  <div class="main">
+    <div class="marquee">
+      <svg class="ume l" viewBox="-50 -50 100 100" aria-hidden="true">
+        <g fill="#e6c15a" stroke="#b8862b" stroke-width="2">
+          <circle cx="0" cy="-26" r="21"/><circle cx="24.7" cy="-8" r="21"/><circle cx="15.3" cy="21" r="21"/>
+          <circle cx="-15.3" cy="21" r="21"/><circle cx="-24.7" cy="-8" r="21"/>
+        </g>
+        <circle r="11" fill="#c0301a"/>
+        <path d="M0 0V-17M0 0L16-5M0 0L10 14M0 0L-10 14M0 0L-16-5" stroke="#7a5512" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div class="title">迎春</div>
+      <div class="sub">二〇二七 ・ 未年</div>
+      <svg class="ume r" viewBox="-50 -50 100 100" aria-hidden="true">
+        <g fill="#e6c15a" stroke="#b8862b" stroke-width="2">
+          <circle cx="0" cy="-26" r="21"/><circle cx="24.7" cy="-8" r="21"/><circle cx="15.3" cy="21" r="21"/>
+          <circle cx="-15.3" cy="21" r="21"/><circle cx="-24.7" cy="-8" r="21"/>
+        </g>
+        <circle r="11" fill="#c0301a"/>
+        <path d="M0 0V-17M0 0L16-5M0 0L10 14M0 0L-10 14M0 0L-16-5" stroke="#7a5512" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div class="screen" id="screen">
+      <!-- 動画ファイル名を変える場合はここを書き換える -->
+      <video id="video" src="hituji.mp4#t=0.001" playsinline webkit-playsinline preload="auto"></video>
+      <div class="msg" id="msg">レバーを引いてね</div>
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner br"></span>
+    </div>
+
+    <div class="deck" id="deck">
+      <div class="info">
+        <div class="seal">未</div>
+        <div class="year">謹賀新年</div>
+        <div class="hint" id="hint">レバーを下へ <span class="arrow">↓</span></div>
+      </div>
+      <div class="slot" id="slot"></div>
+    </div>
+  </div>
+
+  <div class="side" id="side"></div>
+</div>
+
+<!-- レバー本体（縦向き＝下段の溝 / 横向き＝動画の右 に移動する） -->
+<div class="lever ready" id="lever">
+  <div class="mount" id="mount"></div>
+  <div class="stick" id="stick"></div>
+  <div class="hub" id="hub"></div>
+  <div class="knob" id="knob"></div>
+</div>
+
+<script>
+(() => {
+  const video = document.getElementById('video');
+  const lever = document.getElementById('lever');
+  const knob  = document.getElementById('knob');
+  const stick = document.getElementById('stick');
+  const hub   = document.getElementById('hub');
+  const mount = document.getElementById('mount');
+  const msg   = document.getElementById('msg');
+  const hint  = document.getElementById('hint');
+  const slot  = document.getElementById('slot');
+  const side  = document.getElementById('side');
+
+  // 金箔を散らす
+  const flakes = document.getElementById('flakes');
+  for (let i = 0; i < 18; i++) {
+    const f = document.createElement('i');
+    const s = 4 + Math.random() * 7;
+    f.style.left = (Math.random() * 100) + 'vw';
+    f.style.width = s + 'px';
+    f.style.height = (s * (0.5 + Math.random() * 0.6)) + 'px';
+    f.style.animationDuration = (9 + Math.random() * 10) + 's';
+    f.style.animationDelay = (-Math.random() * 18) + 's';
+    flakes.appendChild(f);
+  }
+
+  // 縦向きなら下段の溝、横向きなら動画の右へレバーを置く
+  const landscape = matchMedia('(orientation: landscape)');
+  function placeLever() {
+    (landscape.matches ? side : slot).appendChild(lever);
+    layout();
+  }
+
+  const THRESHOLD = 0.8;     // ここまで引き下ろしたら再生
+  let R, T, yMin, yMax, pivot, y;
+  let dragging = false, startY = 0, startKnob = 0, playing = false, anim = null;
+
+  const clamp = v => Math.max(yMin, Math.min(yMax, v));
+  const progress = () => (y - yMin) / (yMax - yMin);
+
+  function layout() {
+    R = knob.offsetWidth / 2;
+    T = lever.clientHeight;
+    yMin = R; yMax = T - R; pivot = T * 0.5;
+    if (!dragging && !anim) y = yMin;
+    hub.style.top   = (pivot - 15) + 'px';
+    mount.style.top = (pivot - 28) + 'px';
+    render();
+  }
+
+  function render() {
+    const s = 1 - 0.18 * progress();   // 下がるほど少し小さく（奥に倒れる感じ）
+    knob.style.transform = `translateY(${y - R}px) scale(${s})`;
+    const a = Math.min(y, pivot), b = Math.max(y, pivot);
+    stick.style.top = a + 'px';
+    stick.style.height = (b - a) + 'px';
+  }
+
+  // バネで上に戻るアニメーション
+  function springBack() {
+    const from = y, t0 = performance.now(), dur = 420;
+    const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+    cancelAnimationFrame(anim);
+    const step = now => {
+      const t = Math.min(1, (now - t0) / dur);
+      y = from + (yMin - from) * easeOutBack(t);
+      render();
+      if (t < 1) anim = requestAnimationFrame(step);
+      else { anim = null; y = yMin; render(); }
+    };
+    anim = requestAnimationFrame(step);
+  }
+
+  function start(clientY) {
+    if (playing || anim) return false;
+    dragging = true; startY = clientY; startKnob = y;
+    lever.classList.remove('ready');
+    lever.style.cursor = 'grabbing';
+    return true;
+  }
+  function move(clientY) {
+    if (!dragging) return;
+    y = clamp(startKnob + (clientY - startY));
+    render();
+  }
+  function end() {
+    if (!dragging) return;
+    dragging = false;
+    lever.style.cursor = '';
+    const pulled = progress() >= THRESHOLD;
+    springBack();
+    if (pulled) fire();          // 指を離した瞬間（ユーザー操作中）に音声付きで再生
+    else lever.classList.add('ready');
+  }
+
+  function fire() {
+    playing = true;
+    lever.classList.add('locked');
+    hint.style.visibility = 'hidden';
+    msg.classList.add('hide');
+    msg.classList.remove('tap');
+    video.muted = false;
+    video.currentTime = 0;
+    const p = video.play();
+    if (p && p.catch) p.catch(() => {
+      // 万一ブロックされた場合はタップ再生に切り替え
+      msg.textContent = 'タップで再生';
+      msg.classList.remove('hide');
+      msg.classList.add('tap');
+    });
+  }
+
+  msg.addEventListener('click', () => {
+    if (!msg.classList.contains('tap')) return;
+    msg.classList.add('hide');
+    msg.classList.remove('tap');
+    video.play();
+  });
+
+  // 再生終了：最後の画面で止めたまま、レバーを再び引ける状態に
+  video.addEventListener('ended', () => {
+    playing = false;
+    lever.classList.remove('locked');
+    lever.classList.add('ready');
+    hint.style.visibility = '';
+    msg.textContent = 'もう一度レバーを引いてね';
+    msg.classList.add('end');
+    msg.classList.remove('hide');
+  });
+
+  // タッチ操作
+  lever.addEventListener('touchstart', e => {
+    e.preventDefault();
+    start(e.touches[0].clientY);
+  }, { passive: false });
+  window.addEventListener('touchmove', e => {
+    if (!dragging) return;
+    e.preventDefault();
+    move(e.touches[0].clientY);
+  }, { passive: false });
+  window.addEventListener('touchend', end);
+  window.addEventListener('touchcancel', end);
+
+  // マウス操作（PC）
+  lever.addEventListener('mousedown', e => { e.preventDefault(); start(e.clientY); });
+  window.addEventListener('mousemove', e => move(e.clientY));
+  window.addEventListener('mouseup', end);
+
+  window.addEventListener('resize', layout);
+  landscape.addEventListener('change', placeLever);
+  placeLever();
+})();
+</script>
+</body>
+</html>
