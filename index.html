@@ -329,9 +329,21 @@
   const actx = amb.getContext('2d');
   function drawAmbient() {
     if (video.readyState < 2) return;
-    // 動画の前半にある上下の黒帯（高さの約9%ずつ）は切り落として写す
-    const vw = video.videoWidth, vh = video.videoHeight, cut = Math.round(vh * 0.09);
-    try { actx.drawImage(video, 0, cut, vw, vh - cut * 2, 0, 0, amb.width, amb.height); amb.classList.add('on'); } catch (e) {}
+    const vw = video.videoWidth, vh = video.videoHeight;
+    try {
+      actx.drawImage(video, 0, 0, amb.width, amb.height);
+      // 上端・下端が真っ黒なら黒帯がある場面（高さの約9%）なので、その側を切り落として写し直す
+      const isDark = y => {
+        const row = actx.getImageData(0, y, amb.width, 1).data;
+        let sum = 0;
+        for (let i = 0; i < row.length; i += 4) sum += row[i] + row[i + 1] + row[i + 2];
+        return sum / (amb.width * 3) < 16;
+      };
+      const band = Math.round(vh * 0.09);
+      const top = isDark(0) ? band : 0, bottom = isDark(amb.height - 1) ? band : 0;
+      if (top || bottom) actx.drawImage(video, 0, top, vw, vh - top - bottom, 0, 0, amb.width, amb.height);
+      amb.classList.add('on');
+    } catch (e) {}
   }
   function ambientLoop() {
     drawAmbient();
