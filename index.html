@@ -213,6 +213,9 @@
   }
 
   /* ===== はじめる画面（最初の1タップで音声再生の許可を得る） ===== */
+  /* ===== 当たりのコイン ===== */
+  .coins{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
+
   .intro{
     position:fixed;inset:0;z-index:10;cursor:pointer;
     display:flex;align-items:center;justify-content:center;
@@ -295,6 +298,8 @@
 
   <div class="side" id="side"></div>
 </div>
+
+<canvas class="coins" id="coins"></canvas>
 
 <div class="intro" id="intro" role="button" aria-label="タップしてはじめる">
   <div class="intro-card">
@@ -491,6 +496,125 @@
     msg.classList.add('end');
     msg.classList.remove('hide');
   });
+
+  // ===== 当たりのコイン演出 =====
+  // 動画が COIN_START 秒を過ぎたら、動画の下の縁からコインをあふれ出させ、再生が終わったら止める
+  const COIN_START = 6.0;
+  const cv = document.getElementById('coins');
+  const cx = cv.getContext('2d');
+  let W = 0, H = 0;
+  function sizeCoins() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  sizeCoins();
+  window.addEventListener('resize', sizeCoins);
+
+  // コインの絵：coin.png があればそれを使い、なければ銅色の10円玉風をその場で描く
+  const SPR = 128, sprite = document.createElement('canvas');
+  sprite.width = sprite.height = SPR;
+  let customCoin = false;
+  function drawDefaultCoin() {
+    if (customCoin) return;
+    const g = sprite.getContext('2d'), r = SPR / 2;
+    g.clearRect(0, 0, SPR, SPR);
+    const body = g.createRadialGradient(r * 0.7, r * 0.6, r * 0.1, r, r, r);
+    body.addColorStop(0, '#f6c49a'); body.addColorStop(0.55, '#c57b45'); body.addColorStop(1, '#7a421f');
+    g.fillStyle = body; g.beginPath(); g.arc(r, r, r - 2, 0, Math.PI * 2); g.fill();
+    g.lineWidth = SPR * 0.06; g.strokeStyle = '#8b4c24';                    // 縁の盛り上がり
+    g.beginPath(); g.arc(r, r, r - SPR * 0.06, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = SPR * 0.014; g.strokeStyle = 'rgba(255,222,185,.55)';     // 縁の内側の光
+    g.beginPath(); g.arc(r, r, r - SPR * 0.1, 0, Math.PI * 2); g.stroke();
+    g.font = `800 ${SPR * 0.5}px "Shippori Mincho B1","Yu Mincho",serif`;    // 浮き彫りの「福」
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(255,226,192,.55)'; g.fillText('福', r - 1.5, r + 0.5);
+    g.fillStyle = '#8b4c24'; g.fillText('福', r, r + 2);
+  }
+  drawDefaultCoin();
+  if (document.fonts) document.fonts.ready.then(drawDefaultCoin);
+  const coinImg = new Image();
+  coinImg.onload = () => {
+    customCoin = true;
+    const g = sprite.getContext('2d');
+    g.clearRect(0, 0, SPR, SPR); g.drawImage(coinImg, 0, 0, SPR, SPR);
+  };
+  coinImg.src = 'coin.png';
+
+  const coins = [], MAX_COINS = 240;
+  let emitting = false, coinStarted = false, coinRAF = null, lastT = 0, spawnAcc = 0;
+
+  function spawnCoin() {
+    const s = Math.min(W, 640) * (0.07 + Math.random() * 0.035);   // 直径
+    const r = screenEl.getBoundingClientRect();   // 動画の下の縁から上へ噴き出す
+    const x = r.left + r.width * (0.2 + Math.random() * 0.6);
+    const y = r.bottom;
+    const vx = (Math.random() - 0.5) * W * 0.9;
+    const vy = -H * (0.5 + Math.random() * 0.38);  // 噴き上がる勢い（大きいほど高く上がり動画に被る）
+    coins.push({
+      x, y, vx, vy, s,
+      ph: Math.random() * Math.PI * 2,                               // 回転の位相
+      spin: (7 + Math.random() * 9) * (Math.random() < 0.5 ? -1 : 1),
+      tilt: (Math.random() - 0.5) * 0.7,
+      floor: H - s * 0.3 - Math.random() * s * 0.9,                  // 着地する高さ（少しずつ積もる）
+      rest: false, flat: 0
+    });
+    if (coins.length > MAX_COINS) {            // 多すぎたら、積もっている古いものから消す
+      const i = coins.findIndex(c => c.rest);
+      coins.splice(i >= 0 ? i : 0, 1);
+    }
+  }
+
+  function coinFrame(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
+    lastT = now;
+    if (emitting) {
+      spawnAcc += dt * 30;                     // 1秒あたりに出る枚数
+      while (spawnAcc >= 1) { spawnCoin(); spawnAcc--; }
+    }
+    const G = H * 1.7;
+    let moving = 0;
+    for (const c of coins) {
+      if (c.rest) continue;
+      moving++;
+      c.vy += G * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.ph += c.spin * dt;
+      if (c.x < c.s / 2 && c.vx < 0 || c.x > W - c.s / 2 && c.vx > 0) c.vx *= -0.5;
+      if (c.y >= c.floor && c.vy > 0) {
+        if (c.vy > H * 0.3) { c.vy *= -0.3; c.vx *= 0.5; c.y = c.floor; }   // 小さく跳ねる
+        else { c.rest = true; c.y = c.floor; c.flat = 0.28 + Math.random() * 0.22; }
+      }
+    }
+    cx.clearRect(0, 0, W, H);
+    for (const c of coins) {
+      cx.save();
+      cx.translate(c.x, c.y);
+      if (c.rest) cx.scale(1, c.flat);                               // 寝かせたコイン
+      else { cx.rotate(c.tilt); cx.scale(Math.max(0.08, Math.abs(Math.cos(c.ph))), 1); }
+      cx.drawImage(sprite, -c.s / 2, -c.s / 2, c.s, c.s);
+      cx.restore();
+    }
+    coinRAF = (emitting || moving) ? requestAnimationFrame(coinFrame) : null;
+  }
+  function kickCoins() {
+    if (!coinRAF) { lastT = performance.now(); coinRAF = requestAnimationFrame(coinFrame); }
+  }
+
+  // 再生中は毎フレーム時刻を見て、6秒を過ぎた瞬間に出し始める
+  function watchCoinStart() {
+    if (video.paused || video.ended) return;
+    if (!coinStarted && video.currentTime >= COIN_START) {
+      coinStarted = true; emitting = true; kickCoins();
+    }
+    if (!coinStarted) requestAnimationFrame(watchCoinStart);
+  }
+  video.addEventListener('play', () => {
+    if (video.currentTime < COIN_START) {      // 新しく引いたら前のコインを片付ける
+      coinStarted = false; emitting = false; coins.length = 0; cx.clearRect(0, 0, W, H);
+    }
+    requestAnimationFrame(watchCoinStart);
+  });
+  video.addEventListener('ended', () => { emitting = false; });
 
   // タッチ操作
   lever.addEventListener('touchstart', e => {
