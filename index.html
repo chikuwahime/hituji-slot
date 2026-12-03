@@ -587,7 +587,7 @@
   loadCoin('coin-tilt1.png', spriteTilt1);
   loadCoin('coin-tilt2.png', spriteTilt2);
 
-  const coins = [], MAX_COINS = 150;
+  const coins = [], MAX_COINS = 110;
   let emitting = false, coinStarted = false, coinRAF = null, lastT = 0, spawnAcc = 0;
 
   function spawnCoin() {
@@ -615,7 +615,7 @@
     const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
     lastT = now;
     if (emitting) {
-      spawnAcc += dt * 18;                     // 1秒あたりに出る枚数（大きくした分だけ減らす）
+      spawnAcc += dt * 12;                     // 1秒あたりに出る枚数
       while (spawnAcc >= 1) { spawnCoin(); spawnAcc--; }
     }
     const G = H * 1.7;
