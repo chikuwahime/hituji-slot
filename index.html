@@ -514,16 +514,52 @@
 
   // コインの絵：正面・斜め2枚の画像を使い、回転の角度に合わせて切り替える。
   // 画像が読み込めないときは、銅色の10円玉風をその場で描いて代わりにする。
-  const SPR = 128;
+  const SPR = 256;            // 絵の解像度（大きく表示してもぼやけないように）
+  const COIN_PAD = 0.08;      // 影を描く余白（絵の縁から8%）
   const makeSprite = () => { const c = document.createElement('canvas'); c.width = c.height = SPR; return c; };
   const spriteFront = makeSprite(), spriteTilt1 = makeSprite(), spriteTilt2 = makeSprite();
   const loaded = new Set();   // 画像が読み込めた絵（代わりの絵で上書きしない）
+
+  // 淡い画像を「濃い金」に塗り直して柄を浮き出させる：
+  // 明るさの幅（下位2%〜上位2%）を、濃い金→明るい金のグラデーションに割り当て直す
+  function goldify(img) {
+    const t = makeSprite(), g = t.getContext('2d');
+    g.drawImage(img, 0, 0, SPR, SPR);
+    const im = g.getImageData(0, 0, SPR, SPR), d = im.data;
+    const hist = new Array(256).fill(0); let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue;
+      hist[Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2])]++; n++;
+    }
+    let lo = 0, hi = 255, acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * 0.02) { lo = v; break; } }
+    acc = 0;
+    for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= n * 0.02) { hi = v; break; } }
+    const span = Math.max(1, hi - lo);
+    const dark = [128, 82, 18], mid = [218, 166, 56], light = [255, 244, 196];   // 濃い金・金・明るい金
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      const L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      const k = Math.min(1, Math.max(0, (L - lo) / span));
+      const [a, b, u] = k < 0.5 ? [dark, mid, k * 2] : [mid, light, (k - 0.5) * 2];
+      d[i] = a[0] + (b[0] - a[0]) * u; d[i + 1] = a[1] + (b[1] - a[1]) * u; d[i + 2] = a[2] + (b[2] - a[2]) * u;
+    }
+    g.putImageData(im, 0, 0);
+    return t;
+  }
+
   function loadCoin(src, target) {
     const img = new Image();
     img.onload = () => {
+      let art = img;
+      try { art = goldify(img); } catch (e) {}       // 失敗したら元の色のまま使う
       loaded.add(target);
-      const g = target.getContext('2d');
-      g.clearRect(0, 0, SPR, SPR); g.drawImage(img, 0, 0, SPR, SPR);
+      const g = target.getContext('2d'), p = SPR * COIN_PAD;
+      g.clearRect(0, 0, SPR, SPR);
+      g.shadowColor = 'rgba(55,25,0,.8)';             // 縁のうっすらとした影
+      g.shadowBlur = SPR * 0.035;
+      g.shadowOffsetY = SPR * 0.012;
+      g.drawImage(art, p, p, SPR - p * 2, SPR - p * 2);
     };
     img.src = src;
   }
@@ -551,11 +587,11 @@
   loadCoin('coin-tilt1.png', spriteTilt1);
   loadCoin('coin-tilt2.png', spriteTilt2);
 
-  const coins = [], MAX_COINS = 240;
+  const coins = [], MAX_COINS = 150;
   let emitting = false, coinStarted = false, coinRAF = null, lastT = 0, spawnAcc = 0;
 
   function spawnCoin() {
-    const s = Math.min(W, 640) * (0.07 + Math.random() * 0.035);   // 直径
+    const s = Math.min(W, 640) * (0.12 + Math.random() * 0.06);    // 直径（羊の柄が見える大きさ）
     const r = screenEl.getBoundingClientRect();   // 動画の下の縁から上へ噴き出す
     const x = r.left + r.width * (0.2 + Math.random() * 0.6);
     const y = r.bottom;
@@ -564,7 +600,7 @@
     coins.push({
       x, y, vx, vy, s,
       ph: Math.random() * Math.PI * 2,                               // 回転の位相
-      spin: (7 + Math.random() * 9) * (Math.random() < 0.5 ? -1 : 1),
+      spin: (3.5 + Math.random() * 4) * (Math.random() < 0.5 ? -1 : 1),   // ゆっくり回して正面を見せる
       tilt: (Math.random() - 0.5) * 0.7,
       floor: H - s * 0.3 - Math.random() * s * 0.9,                  // 着地する高さ（少しずつ積もる）
       rest: false, flat: 0
@@ -579,7 +615,7 @@
     const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
     lastT = now;
     if (emitting) {
-      spawnAcc += dt * 30;                     // 1秒あたりに出る枚数
+      spawnAcc += dt * 18;                     // 1秒あたりに出る枚数（大きくした分だけ減らす）
       while (spawnAcc >= 1) { spawnCoin(); spawnAcc--; }
     }
     const G = H * 1.7;
@@ -591,7 +627,7 @@
       if (c.x < c.s / 2 && c.vx < 0 || c.x > W - c.s / 2 && c.vx > 0) c.vx *= -0.5;
       if (c.y >= c.floor && c.vy > 0) {
         if (c.vy > H * 0.3) { c.vy *= -0.3; c.vx *= 0.5; c.y = c.floor; }   // 小さく跳ねる
-        else { c.rest = true; c.y = c.floor; c.flat = 0.28 + Math.random() * 0.22; }
+        else { c.rest = true; c.y = c.floor; c.flat = Math.random() < 0.3 ? 0.85 + Math.random() * 0.15 : 0.45 + Math.random() * 0.3; }   // 3割ほどは正面に近い向きで積もる
       }
     }
     cx.clearRect(0, 0, W, H);
@@ -605,12 +641,13 @@
         // ほぼ真横のときは斜めの絵をさらに細くして縁が見える感じにする
         cx.rotate(c.tilt);
         const cos = Math.abs(Math.cos(c.ph));
-        if (cos < 0.7) {
+        if (cos < 0.55) {
           sprite = Math.sin(c.ph) > 0 ? spriteTilt1 : spriteTilt2;
           if (cos < 0.3) cx.scale(Math.max(0.3, cos / 0.3), 1);
         }
       }
-      cx.drawImage(sprite, -c.s / 2, -c.s / 2, c.s, c.s);
+      const ds = c.s / (1 - COIN_PAD * 2);                          // 影の余白の分だけ大きく描く
+      cx.drawImage(sprite, -ds / 2, -ds / 2, ds, ds);
       cx.restore();
     }
     coinRAF = (emitting || moving) ? requestAnimationFrame(coinFrame) : null;
