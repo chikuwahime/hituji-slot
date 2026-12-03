@@ -512,12 +512,25 @@
   sizeCoins();
   window.addEventListener('resize', sizeCoins);
 
-  // コインの絵：coin.png があればそれを使い、なければ銅色の10円玉風をその場で描く
-  const SPR = 128, sprite = document.createElement('canvas');
-  sprite.width = sprite.height = SPR;
-  let customCoin = false;
+  // コインの絵：正面・斜め2枚の画像を使い、回転の角度に合わせて切り替える。
+  // 画像が読み込めないときは、銅色の10円玉風をその場で描いて代わりにする。
+  const SPR = 128;
+  const makeSprite = () => { const c = document.createElement('canvas'); c.width = c.height = SPR; return c; };
+  const spriteFront = makeSprite(), spriteTilt1 = makeSprite(), spriteTilt2 = makeSprite();
+  const loaded = new Set();   // 画像が読み込めた絵（代わりの絵で上書きしない）
+  function loadCoin(src, target) {
+    const img = new Image();
+    img.onload = () => {
+      loaded.add(target);
+      const g = target.getContext('2d');
+      g.clearRect(0, 0, SPR, SPR); g.drawImage(img, 0, 0, SPR, SPR);
+    };
+    img.src = src;
+  }
   function drawDefaultCoin() {
-    if (customCoin) return;
+    for (const sprite of [spriteFront, spriteTilt1, spriteTilt2]) if (!loaded.has(sprite)) drawDefaultCoinTo(sprite);
+  }
+  function drawDefaultCoinTo(sprite) {
     const g = sprite.getContext('2d'), r = SPR / 2;
     g.clearRect(0, 0, SPR, SPR);
     const body = g.createRadialGradient(r * 0.7, r * 0.6, r * 0.1, r, r, r);
@@ -534,13 +547,9 @@
   }
   drawDefaultCoin();
   if (document.fonts) document.fonts.ready.then(drawDefaultCoin);
-  const coinImg = new Image();
-  coinImg.onload = () => {
-    customCoin = true;
-    const g = sprite.getContext('2d');
-    g.clearRect(0, 0, SPR, SPR); g.drawImage(coinImg, 0, 0, SPR, SPR);
-  };
-  coinImg.src = 'coin.png';
+  loadCoin('coin-front.png', spriteFront);
+  loadCoin('coin-tilt1.png', spriteTilt1);
+  loadCoin('coin-tilt2.png', spriteTilt2);
 
   const coins = [], MAX_COINS = 240;
   let emitting = false, coinStarted = false, coinRAF = null, lastT = 0, spawnAcc = 0;
@@ -589,8 +598,18 @@
     for (const c of coins) {
       cx.save();
       cx.translate(c.x, c.y);
-      if (c.rest) cx.scale(1, c.flat);                               // 寝かせたコイン
-      else { cx.rotate(c.tilt); cx.scale(Math.max(0.08, Math.abs(Math.cos(c.ph))), 1); }
+      let sprite = spriteFront;
+      if (c.rest) cx.scale(1, c.flat);                               // 寝かせたコイン（正面の絵をつぶす）
+      else {
+        // 回転：正面に近いときは正面の絵、斜めのときは斜めの絵（向きで2枚を交互に）、
+        // ほぼ真横のときは斜めの絵をさらに細くして縁が見える感じにする
+        cx.rotate(c.tilt);
+        const cos = Math.abs(Math.cos(c.ph));
+        if (cos < 0.7) {
+          sprite = Math.sin(c.ph) > 0 ? spriteTilt1 : spriteTilt2;
+          if (cos < 0.3) cx.scale(Math.max(0.3, cos / 0.3), 1);
+        }
+      }
       cx.drawImage(sprite, -c.s / 2, -c.s / 2, c.s, c.s);
       cx.restore();
     }
